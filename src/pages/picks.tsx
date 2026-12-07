@@ -6,7 +6,6 @@ import { AppLink } from "@/components/app-link";
 import { BenchmarkMark } from "@/components/benchmarks/benchmark-mark";
 import {
   CatalogStatus,
-  LoadingStatus,
   RetryStatus,
 } from "@/components/benchmarks/benchmark-query-status";
 import { MeasurementValue } from "@/components/benchmarks/measurement-value";
@@ -21,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -83,15 +83,12 @@ interface PicksCandidate {
   retry: () => void;
 }
 
-type Freshness = ReturnType<typeof getPublicationFreshness> | "unknown";
+/** Placeholder rows shown while a card loads its results. */
+const SKELETON_ROWS = 3;
 
-/** Fresh sources first, then pending, then flagged ones. */
-const FRESHNESS_ORDER: Record<Freshness, number> = {
-  fresh: 0,
-  unknown: 1,
-  older: 2,
-  unavailable: 3,
-};
+/** Fades content in as it replaces its loading placeholder. */
+const REVEAL_CLASS_NAME =
+  "animate-in fade-in-0 duration-300 ease-out motion-reduce:animate-none";
 
 const formatPercentage = (score: number) => formatChartPercentage(score * 100);
 
@@ -178,32 +175,51 @@ const SourceDate = ({
   );
 };
 
-const CandidateStatus = ({ candidate }: { candidate: PicksCandidate }) => {
-  if (candidate.error) {
-    return (
-      <RetryStatus busy={candidate.fetching} retry={candidate.retry}>
-        {candidate.resolved
-          ? "Couldn’t refresh this benchmark. Showing the last loaded results."
-          : "Couldn’t verify this benchmark’s date or results."}
-      </RetryStatus>
-    );
-  }
-  return candidate.resolved ? null : (
-    <LoadingStatus>Checking date</LoadingStatus>
-  );
-};
+const CandidateError = ({ candidate }: { candidate: PicksCandidate }) =>
+  candidate.error ? (
+    <RetryStatus busy={candidate.fetching} retry={candidate.retry}>
+      {candidate.resolved
+        ? "Couldn’t refresh this benchmark. Showing the last loaded results."
+        : "Couldn’t verify this benchmark’s date or results."}
+    </RetryStatus>
+  ) : null;
+
+/** Decorative placeholder rows sized like the picks table. */
+const PicksTableSkeleton = () => (
+  <div aria-hidden="true" className="flex flex-col">
+    <div className="flex h-8 items-center border-b">
+      <Skeleton className="h-3 w-16 motion-reduce:animate-none" />
+    </div>
+    {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+      <div
+        key={row}
+        className="flex h-11 items-center gap-4 border-b last:border-b-0"
+      >
+        <Skeleton className="h-4 w-1/4 motion-reduce:animate-none" />
+        <Skeleton className="hidden h-3.5 w-1/5 motion-reduce:animate-none md:block" />
+        <Skeleton className="ml-auto h-2 w-1/4 motion-reduce:animate-none sm:ml-0 sm:flex-1" />
+        <Skeleton className="h-4 w-12 motion-reduce:animate-none" />
+      </div>
+    ))}
+  </div>
+);
 
 const PicksCard = ({
   candidate,
   catalog,
-  freshness,
+  catalogFailed,
+  today,
 }: {
   candidate: PicksCandidate;
   catalog: readonly GrokBuildModelPrice[] | undefined;
-  freshness: Freshness;
+  catalogFailed: boolean;
+  today: Date;
 }) => {
+  const { id, rows, resolved, error } = candidate;
+  const freshness = resolved
+    ? getPublicationFreshness(candidate.date, today)
+    : undefined;
   const stale = freshness === "older" || freshness === "unavailable";
-  const { id, rows } = candidate;
   const source = benchmarkSources[id];
   const format = formatters[id];
   const headingId = `picks-${id}`;
@@ -214,9 +230,20 @@ const PicksCard = ({
       efficient: true,
     }).visibleRows.sort(comparePicksRows);
   }, [rows, catalog]);
+  const loadingDate = !resolved && !error;
+  const loadingPicks = !picks && !error && !catalogFailed;
 
   return (
-    <Card aria-labelledby={headingId} role="region" size="sm">
+    <Card
+      aria-busy={loadingDate || loadingPicks}
+      aria-labelledby={headingId}
+      className={cn(
+        "transition-colors duration-300 motion-reduce:transition-none",
+        stale && "bg-muted/40",
+      )}
+      role="region"
+      size="sm"
+    >
       <CardHeader className="items-center">
         <div className="flex min-w-0 items-start gap-3">
           <BenchmarkMark id={id} />
@@ -225,8 +252,19 @@ const PicksCard = ({
               <CardTitle className="text-base font-semibold tracking-tight">
                 <h2 id={headingId}>{getSourceLabel(id)}</h2>
               </CardTitle>
-              {candidate.resolved && (
-                <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              {loadingDate && (
+                <Skeleton
+                  aria-hidden="true"
+                  className="h-3 w-32 self-center motion-reduce:animate-none"
+                />
+              )}
+              {resolved && (
+                <CardDescription
+                  className={cn(
+                    "flex flex-wrap items-center gap-x-2 gap-y-1 text-xs",
+                    REVEAL_CLASS_NAME,
+                  )}
+                >
                   <SourceDate candidate={candidate} stale={stale} />
                   {stale && (
                     <Badge variant="destructive">
@@ -243,21 +281,24 @@ const PicksCard = ({
           </div>
         </div>
         <CardAction className="self-center">
-          <ViewBenchmark
-            id={id}
-            waiting={!candidate.resolved && !candidate.error}
-          />
+          <ViewBenchmark id={id} waiting={loadingDate} />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        <CandidateStatus candidate={candidate} />
+        <CandidateError candidate={candidate} />
+        {loadingPicks && (
+          <div role="status">
+            <span className="sr-only">Loading results</span>
+            <PicksTableSkeleton />
+          </div>
+        )}
         {picks?.length === 0 && (
-          <p className="text-muted-foreground text-sm">
+          <p className={cn("text-muted-foreground text-sm", REVEAL_CLASS_NAME)}>
             No Grok Build configurations in this benchmark
           </p>
         )}
         {picks && picks.length > 0 && (
-          <Table aria-labelledby={headingId}>
+          <Table aria-labelledby={headingId} className={REVEAL_CLASS_NAME}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-muted-foreground h-8 pl-0 text-xs md:w-[28%]">
@@ -321,8 +362,9 @@ const PicksCard = ({
 
 /**
  * Shows Grok Build picks for every benchmark using the shared query cache.
- * Benchmarks updated or run within the past month come first; older ones are
- * flagged as outside the freshness window.
+ * Cards keep a fixed source order and load independently, each with its own
+ * placeholders, so none moves as requests finish. Benchmarks without an
+ * update or run in the past month are flagged as outside the freshness window.
  * @returns The shortlist home page with one card per benchmark.
  */
 export const PicksPage = () => {
@@ -368,29 +410,6 @@ export const PicksPage = () => {
       retry: () => void terminal.refetch(),
     },
     {
-      id: "deep-swe",
-      rows: deepRows,
-      date: deep.data?.generated_at,
-      dateKind: "updated",
-      resolved: !!deep.data,
-      error: deep.isError,
-      fetching: deep.isFetching,
-      retry: () => void deep.refetch(),
-    },
-    {
-      id: "frontier-code",
-      rows: frontierRows,
-      date: frontierDate,
-      dateKind: "updated",
-      resolved: !!frontier.data && !!history.data,
-      error: frontier.isError || history.isError,
-      fetching: frontier.isFetching || history.isFetching,
-      retry: () => {
-        if (frontier.isError) void frontier.refetch();
-        if (history.isError) void history.refetch();
-      },
-    },
-    {
       id: "ai-coding-daily",
       rows: codingDaily.data?.rows,
       date: codingDaily.data?.latestRun,
@@ -410,20 +429,31 @@ export const PicksPage = () => {
       fetching: ramp.isFetching,
       retry: () => void ramp.refetch(),
     },
+    {
+      id: "frontier-code",
+      rows: frontierRows,
+      date: frontierDate,
+      dateKind: "updated",
+      resolved: !!frontier.data && !!history.data,
+      error: frontier.isError || history.isError,
+      fetching: frontier.isFetching || history.isFetching,
+      retry: () => {
+        if (frontier.isError) void frontier.refetch();
+        if (history.isError) void history.refetch();
+      },
+    },
+    {
+      id: "deep-swe",
+      rows: deepRows,
+      date: deep.data?.generated_at,
+      dateKind: "updated",
+      resolved: !!deep.data,
+      error: deep.isError,
+      fetching: deep.isFetching,
+      retry: () => void deep.refetch(),
+    },
   ];
   const today = new Date();
-  const cards = candidates
-    .map((candidate) => ({
-      candidate,
-      freshness: (candidate.resolved
-        ? getPublicationFreshness(candidate.date, today)
-        : "unknown") as Freshness,
-    }))
-    .sort(
-      (first, second) =>
-        FRESHNESS_ORDER[first.freshness] - FRESHNESS_ORDER[second.freshness],
-    );
-
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex max-w-2xl flex-col gap-2">
@@ -435,18 +465,18 @@ export const PicksPage = () => {
         </h1>
         <p className="text-muted-foreground text-sm sm:text-base">
           The most cost-efficient Grok Build configurations on each benchmark.
-          Benchmarks without an update or run in the past month are flagged and
-          listed last.
+          Benchmarks without an update or run in the past month are flagged.
         </p>
       </header>
-      <CatalogStatus query={catalog} />
+      {catalog.isError && <CatalogStatus query={catalog} />}
       <div className="flex flex-col gap-4">
-        {cards.map(({ candidate, freshness }) => (
+        {candidates.map((candidate) => (
           <PicksCard
             key={candidate.id}
             candidate={candidate}
             catalog={catalog.data}
-            freshness={freshness}
+            catalogFailed={catalog.isError && !catalog.data}
+            today={today}
           />
         ))}
       </div>
