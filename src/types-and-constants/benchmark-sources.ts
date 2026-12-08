@@ -17,36 +17,6 @@ export const benchmarkSources = {
       label: "Release notes",
     },
   },
-  "deep-swe": {
-    name: "DeepSWE",
-    scope:
-      "Agents solve 113 original, long-horizon open-source tasks; Pass@1 estimates the chance of passing behavioral tests in one attempt.",
-    versions: ["v1.1", "v1"],
-    subset: undefined,
-    mark: "deep-swe",
-    scoreLabel: "Pass@1",
-    costLabel: "USD / scored attempt",
-    sourceUrl: "https://deepswe.datacurve.ai/",
-    historyLink: {
-      href: "https://deepswe.datacurve.ai/changelog",
-      label: "Changelog",
-    },
-  },
-  "frontier-code": {
-    name: "FrontierCode",
-    scope:
-      "Tests and weighted rubrics judge whether patches for maintainer-designed tasks are ready to merge; missing a required criterion scores zero.",
-    versions: ["v2.0", "v1.1", "v1"],
-    subset: "main",
-    mark: "frontier",
-    scoreLabel: "Weighted rubric score",
-    costLabel: "USD / rollout",
-    sourceUrl: "https://cognition.com/frontiercode",
-    historyLink: {
-      href: "https://cognition.com/frontiercode#changelog",
-      label: "Changelog",
-    },
-  },
   "ai-coding-daily": {
     name: "AI Coding Daily",
     scope:
@@ -73,12 +43,42 @@ export const benchmarkSources = {
     sourceUrl: "https://labs.ramp.com/swebench",
     coverageReason: "Run dates only · The CSV provides attempt dates.",
   },
+  "frontier-code": {
+    name: "FrontierCode",
+    scope:
+      "Tests and weighted rubrics judge whether patches for maintainer-designed tasks are ready to merge; missing a required criterion scores zero.",
+    versions: ["v2.0", "v1.1", "v1"],
+    subset: "main",
+    mark: "frontier",
+    scoreLabel: "Weighted rubric score",
+    costLabel: "USD / rollout",
+    sourceUrl: "https://cognition.com/frontiercode",
+    historyLink: {
+      href: "https://cognition.com/frontiercode#changelog",
+      label: "Changelog",
+    },
+  },
+  "deep-swe": {
+    name: "DeepSWE",
+    scope:
+      "Agents solve 113 original, long-horizon open-source tasks; Pass@1 estimates the chance of passing behavioral tests in one attempt.",
+    versions: ["v1.1", "v1"],
+    subset: undefined,
+    mark: "deep-swe",
+    scoreLabel: "Pass@1",
+    costLabel: "USD / scored attempt",
+    sourceUrl: "https://deepswe.datacurve.ai/",
+    historyLink: {
+      href: "https://deepswe.datacurve.ai/changelog",
+      label: "Changelog",
+    },
+  },
 } as const;
 
 /** Identifier for a supported benchmark source. */
 export type BenchmarkId = keyof typeof benchmarkSources;
 
-/** Benchmark identifiers in display order. */
+/** Benchmark identifiers in the same order as the Picks shortlist. */
 export const benchmarkIds = Object.keys(benchmarkSources) as BenchmarkId[];
 
 /**
