@@ -6,6 +6,7 @@ const REASONING_EFFORT_ORDER: readonly string[] = [
   "high",
   "xhigh",
   "max",
+  "ultra",
 ];
 
 /**

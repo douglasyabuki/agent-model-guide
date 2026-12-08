@@ -216,13 +216,20 @@
 
   .ranking-table td[data-column="score"],
   .ranking-table td[data-column="model"],
-  .ranking-table td[data-column="configurationLabel"],
   .ranking-table td[data-column="harness"],
   .ranking-table td[data-column="empty"] {
     grid-column: 1 / -1;
   }
 
-  .ranking-table td[data-column="configurationLabel"],
+  .ranking-table td[data-column="effort"] {
+    grid-column-start: 1;
+    padding-top: 0;
+  }
+
+  .ranking-table td[data-column="effort"] + td[data-column="harness"] {
+    grid-column: auto;
+  }
+
   .ranking-table td[data-column="harness"] {
     padding-top: 0;
     color: var(--muted-foreground);

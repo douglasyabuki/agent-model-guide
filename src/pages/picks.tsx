@@ -10,7 +10,10 @@ import {
 } from "@/components/benchmarks/benchmark-query-status";
 import { BenchmarkToggleFilter } from "@/components/benchmarks/filters/benchmark-toggle-filter";
 import { MeasurementValue } from "@/components/benchmarks/measurement-value";
-import { ConfigurationLabel } from "@/components/benchmarks/ranking/configuration-label";
+import {
+  ConfigurationLabel,
+  EffortBadge,
+} from "@/components/benchmarks/ranking/configuration-label";
 import { ScoreBar } from "@/components/benchmarks/ranking/score-bar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -325,8 +328,11 @@ const PicksCard = ({
                 <TableHead className="text-muted-foreground h-8 pl-0 text-xs md:w-[28%]">
                   Model
                 </TableHead>
-                <TableHead className="text-muted-foreground hidden h-8 text-xs md:table-cell">
-                  Harness and effort
+                <TableHead className="text-muted-foreground hidden h-8 w-px text-xs md:table-cell">
+                  Effort
+                </TableHead>
+                <TableHead className="text-muted-foreground hidden h-8 text-xs lg:table-cell">
+                  Harness
                 </TableHead>
                 <TableHead className="text-muted-foreground h-8 text-xs sm:w-[34%]">
                   {source.scoreLabel}
@@ -351,12 +357,29 @@ const PicksCard = ({
                       effort={row.effort}
                       harness={row.harness}
                     />
+                    {row.harness && (
+                      <span
+                        className="text-muted-foreground mt-0.5 hidden truncate text-xs md:block lg:hidden"
+                        title={row.harness}
+                      >
+                        {row.harness}
+                      </span>
+                    )}
                   </TableCell>
-                  <TableCell className="hidden max-w-0 py-1.5 md:table-cell">
-                    <ConfigurationLabel
-                      effort={row.effort}
-                      harness={row.harness}
-                    />
+                  <TableCell className="hidden py-1.5 md:table-cell">
+                    {row.effort ? (
+                      <EffortBadge effort={row.effort} />
+                    ) : (
+                      <span className="text-muted-foreground text-xs">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="hidden max-w-0 py-1.5 lg:table-cell">
+                    <span
+                      className="text-muted-foreground block truncate text-xs"
+                      title={row.harness ?? undefined}
+                    >
+                      {row.harness ?? "—"}
+                    </span>
                   </TableCell>
                   <TableCell className="py-1.5 [&_[data-score-track]]:hidden sm:[&_[data-score-track]]:block">
                     <ScoreBar

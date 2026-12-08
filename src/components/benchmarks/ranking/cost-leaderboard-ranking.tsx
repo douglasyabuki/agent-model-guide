@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import { MeasurementValue } from "@/components/benchmarks/measurement-value";
-import { ConfigurationLabel } from "@/components/benchmarks/ranking/configuration-label";
+import { EffortBadge } from "@/components/benchmarks/ranking/configuration-label";
 import {
   RankingModeToggle,
   SortableHeader,
@@ -14,6 +14,7 @@ import type { PerformanceRankingMode } from "@/types-and-constants/performance-r
 import { formatChartPercentage } from "@/utils/chart";
 import { formatLeaderboardCost } from "@/utils/cost-leaderboard";
 import { getModelColor } from "@/utils/model-colors";
+import { getReasoningEffortOrder } from "@/utils/model-efficiency";
 import {
   getVisibleRankingRows,
   groupRowsByModel,
@@ -106,17 +107,43 @@ export const CostLeaderboardRanking = ({
             </span>
           ),
         }),
-        columnHelper.accessor("configurationLabel", {
+        columnHelper.accessor((row) => row.effort ?? undefined, {
+          id: "effort",
           header: ({ column }) => (
-            <SortableHeader column={column} label="Harness and effort" />
+            <SortableHeader column={column} label="Effort" />
           ),
           sortDescFirst: false,
+          sortUndefined: "last",
+          sortFn: (first, second) => {
+            const firstEffort = first.original.effort ?? "";
+            const secondEffort = second.original.effort ?? "";
+            return (
+              getReasoningEffortOrder(firstEffort) -
+                getReasoningEffortOrder(secondEffort) ||
+              firstEffort.localeCompare(secondEffort)
+            );
+          },
+          cell: ({ row }) =>
+            row.original.effort ? (
+              <EffortBadge effort={row.original.effort} />
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            ),
+        }),
+        columnHelper.accessor((row) => row.harness ?? undefined, {
+          id: "harness",
+          header: ({ column }) => (
+            <SortableHeader column={column} label="Harness" />
+          ),
+          sortDescFirst: false,
+          sortUndefined: "last",
           cell: ({ row }) => (
-            <ConfigurationLabel
-              className="max-w-56"
-              effort={row.original.effort}
-              harness={row.original.harness}
-            />
+            <span
+              className="text-muted-foreground block max-w-40 truncate text-xs"
+              title={row.original.harness ?? undefined}
+            >
+              {row.original.harness ?? "—"}
+            </span>
           ),
         }),
         columnHelper.accessor("score", {
@@ -205,7 +232,7 @@ export const CostLeaderboardRanking = ({
           emptyMessage="No configurations are selected."
           getRowId={(row) => row.config}
           mobileLabels={{ cost: costLabel, attempts: sampleLabel }}
-          tableClassName="md:min-w-170"
+          tableClassName="md:min-w-190"
         />
       )}
     </section>
