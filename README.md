@@ -10,10 +10,13 @@ three questions.
 
 Agent Model Guide is an independent comparison tool.
 
-[Picks](/) opens the Grok Build shortlist. It groups all qualifying model
-configurations by benchmark, highest score first, and shows coverage for sources outside the freshness
-window or with run dates only. [Benchmarks](/benchmarks) opens Terminal-Bench 4.1
-and provides access to all five dashboards.
+[Picks](/) opens the shortlist with **All Grok Build models** selected, including
+separately billed third-party models. Choose **Included models only** to limit
+the shortlist to models in the included usage pool.
+Each card ranks cost-efficient configurations by benchmark score and links to the
+dashboard with the same filters. Cards flag results outside the freshness window.
+[Benchmarks](/benchmarks) opens the full Terminal-Bench 4.1 leaderboard and
+provides access to all five dashboards.
 
 ## Data sources
 
@@ -136,9 +139,9 @@ unmatched models.
 ### Navigation and filters
 
 Each benchmark has its own source history, comparison chart, and ranking.
-The URL stores the benchmark, version, subset, Grok Build preset, efficiency
-filter, and ranking detail. For example, this link opens [FrontierCode v2.0
-Main with the shortlist filters](/benchmarks/frontier-code?version=v2.0&subset=main&models=grok&efficient=1&detail=all).
+The URL stores the benchmark, version, subset, model preset, efficiency filter,
+and ranking detail. The default shortlist links to views such as
+[FrontierCode v2.0 Main with all Grok Build models](/benchmarks/frontier-code?version=v2.0&subset=main&models=grok&efficient=1&detail=all).
 Configuration edits, Clear, chart controls, and ranking sort are local.
 The [dashboard parity baseline](docs/dashboard-baseline.json) records the raw
 scores and costs used to verify the refactor.
@@ -147,11 +150,13 @@ DeepSWE has `v1` and `v1.1` version controls. FrontierCode adds `v2.0` and
 shows a subset control for `v1` and `v1.1`.
 
 The configuration menu supports individual models and reasoning-effort levels.
-The **Grok Build models** action reapplies every catalog match. **Select all**
-clears that preset and any local exclusions. **More efficient models** hides a
-configuration only when another selected model has a strictly lower observed
-cost and an equal or higher score. Equal-cost configurations and rows with
-missing cost remain eligible.
+Choose **All benchmark models** for the full leaderboard, **All Grok Build
+models** (`models=grok`) for every catalog match, or **Included models only**
+(`models=included`) for matches in the included usage pool. Choosing a preset
+resets manual edits. **More efficient models** hides a configuration only when
+another eligible configuration has a strictly lower observed cost and an equal
+or higher score. Equal-cost configurations and rows with missing cost remain
+eligible.
 
 ### DeepSWE efficiency chart
 

@@ -24,6 +24,10 @@ import {
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import {
+  type ModelConfigurationPreset,
+  modelConfigurationPresetLabels,
+} from "@/types-and-constants/dashboard-controls";
 
 /**
  * A prepared configuration with a stable ID, effort label, and benchmark-specific tooltip.
@@ -51,9 +55,6 @@ export interface ModelConfigurationGroup {
   rows: readonly ModelConfigurationOption[];
 }
 
-/** Shareable starting selection for the configuration filter. */
-export type ModelConfigurationPreset = "all" | "grok-build";
-
 /**
  * Prepared model groups and controlled configuration selection with presets.
  * All selection values and callbacks are required; search and menu state are local.
@@ -61,6 +62,7 @@ export type ModelConfigurationPreset = "all" | "grok-build";
  * @property preset - Shareable preset the current selection starts from.
  * @property modified - Whether manual edits diverge from the preset; the trigger then reads "Custom selection".
  * @property grokBuildCount - Configurations matched to the Grok Build catalog; the preset is disabled at zero.
+ * @property includedCount - Configurations matched to the included usage pool; the preset is disabled at zero.
  * @property hiddenConfigIds - Configuration ids hidden by the efficiency view.
  * @property models - Prepared model groups and configuration options.
  * @property selectedConfigs - Configuration ids currently selected by the user.
@@ -74,6 +76,7 @@ export interface ModelConfigurationFilterProps {
   preset: ModelConfigurationPreset;
   modified: boolean;
   grokBuildCount: number;
+  includedCount: number;
   hiddenConfigIds: ReadonlySet<string>;
   models: readonly ModelConfigurationGroup[];
   selectedConfigs: ReadonlySet<string>;
@@ -86,11 +89,6 @@ export interface ModelConfigurationFilterProps {
   ) => void;
   onHideAll: () => void;
 }
-
-const PRESET_LABELS: Record<ModelConfigurationPreset, string> = {
-  all: "All models",
-  "grok-build": "Grok Build models",
-};
 
 const formatEffortLabel = (effort: string): string => {
   switch (effort.toLowerCase()) {
@@ -114,6 +112,7 @@ export const ModelConfigurationFilter = ({
   preset,
   modified,
   grokBuildCount,
+  includedCount,
   hiddenConfigIds,
   models,
   selectedConfigs,
@@ -136,7 +135,19 @@ export const ModelConfigurationFilter = ({
     [models, normalizedSearchQuery],
   );
 
-  const scopeLabel = modified ? "Custom selection" : PRESET_LABELS[preset];
+  const scopeLabel = modified
+    ? "Custom selection"
+    : modelConfigurationPresetLabels[preset];
+  const presetCounts: Record<ModelConfigurationPreset, number> = {
+    all: totalCount,
+    "grok-build": grokBuildCount,
+    included: includedCount,
+  };
+  const presets: readonly ModelConfigurationPreset[] = [
+    "all",
+    "grok-build",
+    "included",
+  ];
 
   return (
     <DropdownMenu>
@@ -168,21 +179,18 @@ export const ModelConfigurationFilter = ({
             }
             value={modified ? "" : preset}
           >
-            <DropdownMenuRadioItem value="all">
-              {PRESET_LABELS.all}
-              <span className="text-muted-foreground ml-auto font-mono text-xs tabular-nums">
-                {totalCount}
-              </span>
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem
-              disabled={grokBuildCount === 0}
-              value="grok-build"
-            >
-              {PRESET_LABELS["grok-build"]}
-              <span className="text-muted-foreground ml-auto font-mono text-xs tabular-nums">
-                {grokBuildCount}
-              </span>
-            </DropdownMenuRadioItem>
+            {presets.map((option) => (
+              <DropdownMenuRadioItem
+                disabled={option !== "all" && presetCounts[option] === 0}
+                key={option}
+                value={option}
+              >
+                {modelConfigurationPresetLabels[option]}
+                <span className="text-muted-foreground ml-auto font-mono text-xs tabular-nums">
+                  {presetCounts[option]}
+                </span>
+              </DropdownMenuRadioItem>
+            ))}
           </DropdownMenuRadioGroup>
           {modified && (
             <p className="text-muted-foreground px-1.5 py-1 text-xs">

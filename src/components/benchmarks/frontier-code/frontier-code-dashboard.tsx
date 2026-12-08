@@ -14,7 +14,7 @@ import type {
 import type { GrokBuildModelPrice } from "@/types-and-constants/grok-build";
 import {
   getBenchmarkConfigurationView,
-  getMatchedConfigIds,
+  getCatalogConfigIds,
   projectFrontierCodeRow,
 } from "@/utils/benchmark-selection";
 import {
@@ -119,21 +119,25 @@ export const FrontierCodeDashboard = ({
     cleared?: boolean;
     overrides?: ReadonlyMap<string, boolean>;
   }>({});
-  const grokBuildConfigs = useMemo(
-    () => getMatchedConfigIds(rows, grokBuildModelPrices),
+  const catalogConfigIds = useMemo(
+    () => getCatalogConfigIds(rows, grokBuildModelPrices),
     [rows, grokBuildModelPrices],
   );
+  const { modelPreset } = controls;
+  const preset =
+    modelPreset === "all" ? undefined : catalogConfigIds[modelPreset];
   const { selectedConfigs, hiddenConfigIds, visibleRows } = useMemo(
     () =>
       getBenchmarkConfigurationView(rows, projectFrontierCodeRow, {
         ...localSelection,
-        preset: controls.grok ? grokBuildConfigs : undefined,
+        preset,
         efficient: controls.efficient,
       }),
-    [rows, localSelection, controls.grok, controls.efficient, grokBuildConfigs],
+    [rows, localSelection, preset, controls.efficient],
   );
   const modified = !!localSelection.cleared || !!localSelection.overrides?.size;
-  const waitingForCatalog = controls.grok && grokBuildModelPrices === undefined;
+  const waitingForCatalog =
+    preset !== undefined && grokBuildModelPrices === undefined;
   const hiddenConfigKey = [...hiddenConfigIds].sort().join("|");
 
   const setVisibility = (
@@ -145,11 +149,6 @@ export const FrontierCodeDashboard = ({
       for (const config of configs) overrides.set(config, isVisible(config));
       return { ...current, overrides };
     });
-  };
-
-  const applyPreset = (grok: boolean) => {
-    setLocalSelection({});
-    controls.onChange({ grok });
   };
 
   const getModelConfigs = (model: string) =>
@@ -166,13 +165,17 @@ export const FrontierCodeDashboard = ({
           showMoreEfficientOnly={controls.efficient}
         />
         <ModelConfigurationFilter
-          grokBuildCount={grokBuildConfigs.size}
+          grokBuildCount={catalogConfigIds["grok-build"].size}
           hiddenConfigIds={hiddenConfigIds}
-          preset={controls.grok ? "grok-build" : "all"}
+          includedCount={catalogConfigIds.included.size}
+          preset={modelPreset}
           models={configModels}
           onHideAll={() => setLocalSelection({ cleared: true })}
           modified={modified}
-          onPresetChange={(preset) => applyPreset(preset === "grok-build")}
+          onPresetChange={(modelPreset) => {
+            setLocalSelection({});
+            controls.onChange({ modelPreset });
+          }}
           onToggleLevels={(configs, levels) =>
             setVisibility(configs, (config) => levels.has(config))
           }

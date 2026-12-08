@@ -3,6 +3,7 @@ import {
   benchmarkIds,
   benchmarkSources,
 } from "@/types-and-constants/benchmark-sources";
+import type { ModelConfigurationPreset } from "@/types-and-constants/dashboard-controls";
 import type { PerformanceRankingMode } from "@/types-and-constants/performance-ranking";
 
 /** The URL-owned benchmark source, version, subset, and display preferences. */
@@ -10,7 +11,7 @@ export interface BenchmarkSelection {
   id: BenchmarkId;
   version: string;
   subset?: string;
-  grok: boolean;
+  modelPreset: ModelConfigurationPreset;
   efficient: boolean;
   detail: PerformanceRankingMode;
 }
@@ -24,7 +25,7 @@ export const getBenchmarkDefaults = (id: BenchmarkId): BenchmarkSelection => ({
   id,
   version: benchmarkSources[id].versions[0],
   subset: benchmarkSources[id].subset,
-  grok: false,
+  modelPreset: "all",
   efficient: false,
   detail: "best",
 });
@@ -56,7 +57,12 @@ export const readBenchmarkRoute = (href: string) => {
         ? version
         : defaults.version,
     subset: subset && validSubset ? subset : defaults.subset,
-    grok: models === "grok",
+    modelPreset:
+      models === "grok"
+        ? "grok-build"
+        : models === "included"
+          ? "included"
+          : defaults.modelPreset,
     efficient: efficient === "1",
     detail: detail === "all" ? "all" : "best",
   };
@@ -64,7 +70,7 @@ export const readBenchmarkRoute = (href: string) => {
     (path !== "/benchmarks" && path !== `/benchmarks/${id}`) ||
     (version !== null && version !== selection.version) ||
     (subset !== null && !validSubset) ||
-    (models !== null && models !== "grok") ||
+    (models !== null && models !== "grok" && models !== "included") ||
     (efficient !== null && efficient !== "1") ||
     (detail !== null && detail !== "all" && detail !== "best") ||
     ["version", "subset", "models", "efficient", "detail"].some(
@@ -81,7 +87,8 @@ export const readBenchmarkRoute = (href: string) => {
 export const getBenchmarkUrl = (selection: BenchmarkSelection): string => {
   const params = new URLSearchParams({ version: selection.version });
   if (selection.subset) params.set("subset", selection.subset);
-  if (selection.grok) params.set("models", "grok");
+  if (selection.modelPreset === "grok-build") params.set("models", "grok");
+  if (selection.modelPreset === "included") params.set("models", "included");
   if (selection.efficient) params.set("efficient", "1");
   if (selection.detail === "all") params.set("detail", "all");
   return `/benchmarks/${selection.id}?${params}`;

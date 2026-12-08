@@ -20,7 +20,7 @@ import type { DashboardControls } from "@/types-and-constants/dashboard-controls
 import type { GrokBuildModelPrice } from "@/types-and-constants/grok-build";
 import {
   getBenchmarkConfigurationView,
-  getMatchedConfigIds,
+  getCatalogConfigIds,
 } from "@/utils/benchmark-selection";
 import { getReasoningEffortOrder } from "@/utils/deep-swe";
 
@@ -118,27 +118,25 @@ export const CostLeaderboardDashboard = ({
     cleared?: boolean;
     overrides?: ReadonlyMap<string, boolean>;
   }>({});
-  const grokBuildConfigs = useMemo(
-    () => getMatchedConfigIds(configurations, grokBuildModelPrices),
+  const catalogConfigIds = useMemo(
+    () => getCatalogConfigIds(configurations, grokBuildModelPrices),
     [configurations, grokBuildModelPrices],
   );
+  const { modelPreset } = controls;
+  const preset =
+    modelPreset === "all" ? undefined : catalogConfigIds[modelPreset];
   const { selectedConfigs, hiddenConfigIds, visibleRows } = useMemo(
     () =>
       getBenchmarkConfigurationView(configurations, projectRow, {
         ...localSelection,
-        preset: controls.grok ? grokBuildConfigs : undefined,
+        preset,
         efficient: controls.efficient,
       }),
-    [
-      configurations,
-      localSelection,
-      controls.grok,
-      controls.efficient,
-      grokBuildConfigs,
-    ],
+    [configurations, localSelection, preset, controls.efficient],
   );
   const modified = !!localSelection.cleared || !!localSelection.overrides?.size;
-  const waitingForCatalog = controls.grok && grokBuildModelPrices === undefined;
+  const waitingForCatalog =
+    preset !== undefined && grokBuildModelPrices === undefined;
 
   const setVisibility = (
     configs: readonly string[],
@@ -149,11 +147,6 @@ export const CostLeaderboardDashboard = ({
       for (const config of configs) overrides.set(config, isVisible(config));
       return { ...current, overrides };
     });
-  };
-
-  const applyPreset = (grok: boolean) => {
-    setLocalSelection({});
-    controls.onChange({ grok });
   };
 
   const getModelConfigs = (model: string) =>
@@ -172,13 +165,17 @@ export const CostLeaderboardDashboard = ({
           showMoreEfficientOnly={controls.efficient}
         />
         <ModelConfigurationFilter
-          grokBuildCount={grokBuildConfigs.size}
+          grokBuildCount={catalogConfigIds["grok-build"].size}
           hiddenConfigIds={hiddenConfigIds}
-          preset={controls.grok ? "grok-build" : "all"}
+          includedCount={catalogConfigIds.included.size}
+          preset={modelPreset}
           models={models}
           onHideAll={() => setLocalSelection({ cleared: true })}
           modified={modified}
-          onPresetChange={(preset) => applyPreset(preset === "grok-build")}
+          onPresetChange={(modelPreset) => {
+            setLocalSelection({});
+            controls.onChange({ modelPreset });
+          }}
           onToggleLevels={(configs, levels) =>
             setVisibility(configs, (config) => levels.has(config))
           }

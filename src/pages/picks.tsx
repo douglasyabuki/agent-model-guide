@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ClockAlert, Info } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { AppLink } from "@/components/app-link";
 import { BenchmarkMark } from "@/components/benchmarks/benchmark-mark";
@@ -8,6 +8,7 @@ import {
   CatalogStatus,
   RetryStatus,
 } from "@/components/benchmarks/benchmark-query-status";
+import { BenchmarkToggleFilter } from "@/components/benchmarks/filters/benchmark-toggle-filter";
 import { MeasurementValue } from "@/components/benchmarks/measurement-value";
 import { ConfigurationLabel } from "@/components/benchmarks/ranking/configuration-label";
 import { ScoreBar } from "@/components/benchmarks/ranking/score-bar";
@@ -47,13 +48,17 @@ import {
   getBenchmarkLabel,
 } from "@/types-and-constants/benchmark-sources";
 import type { CostLeaderboardRow } from "@/types-and-constants/cost-leaderboard";
+import {
+  type ModelConfigurationPreset,
+  modelConfigurationPresetLabels,
+} from "@/types-and-constants/dashboard-controls";
 import type { GrokBuildModelPrice } from "@/types-and-constants/grok-build";
 import { formatAiCodingDailyScore } from "@/utils/ai-coding-daily";
 import { getBenchmarkDefaults, getBenchmarkUrl } from "@/utils/benchmark-route";
 import {
   comparePicksRows,
   getBenchmarkConfigurationView,
-  getMatchedConfigIds,
+  getCatalogConfigIds,
   projectDeepSweRow,
   projectFrontierCodeRow,
 } from "@/utils/benchmark-selection";
@@ -82,6 +87,12 @@ interface PicksCandidate {
   fetching: boolean;
   retry: () => void;
 }
+
+type PicksModelPreset = Exclude<ModelConfigurationPreset, "all">;
+
+const PICKS_MODEL_OPTIONS = (["grok-build", "included"] as const).map(
+  (value) => ({ label: modelConfigurationPresetLabels[value], value }),
+);
 
 /** Placeholder rows shown while a card loads its results. */
 const SKELETON_ROWS = 3;
@@ -114,10 +125,12 @@ const getSourceLabel = (id: BenchmarkId) =>
 
 const ViewBenchmark = ({
   id,
+  modelPreset,
   waiting,
   className,
 }: {
   id: BenchmarkId;
+  modelPreset: PicksModelPreset;
   waiting?: boolean;
   className?: string;
 }) => (
@@ -127,7 +140,7 @@ const ViewBenchmark = ({
     id={`view-benchmark-${id}`}
     href={getBenchmarkUrl({
       ...getBenchmarkDefaults(id),
-      grok: true,
+      modelPreset,
       efficient: true,
       detail: "all",
     })}
@@ -208,11 +221,13 @@ const PicksCard = ({
   candidate,
   catalog,
   catalogFailed,
+  modelPreset,
   today,
 }: {
   candidate: PicksCandidate;
   catalog: readonly GrokBuildModelPrice[] | undefined;
   catalogFailed: boolean;
+  modelPreset: PicksModelPreset;
   today: Date;
 }) => {
   const { id, rows, resolved, error } = candidate;
@@ -226,10 +241,10 @@ const PicksCard = ({
   const picks = useMemo(() => {
     if (!catalog || !rows) return undefined;
     return getBenchmarkConfigurationView(rows, (row) => row, {
-      preset: getMatchedConfigIds(rows, catalog),
+      preset: getCatalogConfigIds(rows, catalog)[modelPreset],
       efficient: true,
     }).visibleRows.sort(comparePicksRows);
-  }, [rows, catalog]);
+  }, [rows, catalog, modelPreset]);
   const loadingDate = !resolved && !error;
   const loadingPicks = !picks && !error && !catalogFailed;
 
@@ -281,7 +296,11 @@ const PicksCard = ({
           </div>
         </div>
         <CardAction className="self-center">
-          <ViewBenchmark id={id} waiting={loadingDate} />
+          <ViewBenchmark
+            id={id}
+            modelPreset={modelPreset}
+            waiting={loadingDate}
+          />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
@@ -294,7 +313,9 @@ const PicksCard = ({
         )}
         {picks?.length === 0 && (
           <p className={cn("text-muted-foreground text-sm", REVEAL_CLASS_NAME)}>
-            No Grok Build configurations in this benchmark
+            {modelPreset === "included"
+              ? "No included-model results for this benchmark"
+              : "No Grok Build configurations in this benchmark"}
           </p>
         )}
         {picks && picks.length > 0 && (
@@ -361,13 +382,15 @@ const PicksCard = ({
 };
 
 /**
- * Shows Grok Build picks for every benchmark using the shared query cache.
+ * Shows Grok Build picks for every benchmark, defaulting to all catalog models.
  * Cards keep a fixed source order and load independently, each with its own
  * placeholders, so none moves as requests finish. Benchmarks without an
  * update or run in the past month are flagged as outside the freshness window.
  * @returns The shortlist home page with one card per benchmark.
  */
 export const PicksPage = () => {
+  const [modelPreset, setModelPreset] =
+    useState<PicksModelPreset>("grok-build");
   const terminal = useQuery(TerminalBenchService.getLeaderboard());
   const deep = useQuery(
     DeepSweService.getLeaderboard(benchmarkSources["deep-swe"].versions[0]),
@@ -465,10 +488,19 @@ export const PicksPage = () => {
         </h1>
         <p className="text-muted-foreground text-sm sm:text-base">
           The most cost-efficient Grok Build configurations on each benchmark.
-          Benchmarks without an update or run in the past month are flagged.
+          Included models draw from your weekly usage pool.
         </p>
       </header>
-      {catalog.isError && <CatalogStatus query={catalog} />}
+      <div className="flex flex-col items-start gap-3">
+        <BenchmarkToggleFilter
+          accentSelection
+          label="Grok Build models to compare"
+          onChange={setModelPreset}
+          options={PICKS_MODEL_OPTIONS}
+          value={modelPreset}
+        />
+        {catalog.isError && <CatalogStatus query={catalog} />}
+      </div>
       <div className="flex flex-col gap-4">
         {candidates.map((candidate) => (
           <PicksCard
@@ -476,6 +508,7 @@ export const PicksPage = () => {
             candidate={candidate}
             catalog={catalog.data}
             catalogFailed={catalog.isError && !catalog.data}
+            modelPreset={modelPreset}
             today={today}
           />
         ))}

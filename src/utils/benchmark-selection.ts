@@ -1,12 +1,10 @@
 import type { CostLeaderboardRow } from "@/types-and-constants/cost-leaderboard";
+import type { ModelConfigurationPreset } from "@/types-and-constants/dashboard-controls";
 import type { DeepSweLeaderboardRow } from "@/types-and-constants/deep-swe";
 import type { FrontierCodeLeaderboardRow } from "@/types-and-constants/frontier-code";
 import type { GrokBuildModelPrice } from "@/types-and-constants/grok-build";
 import { getReasoningEffort } from "@/utils/deep-swe";
-import {
-  getGrokBuildFilterConfigs,
-  matchLeaderboardRows,
-} from "@/utils/grok-build-model-match";
+import { matchLeaderboardRows } from "@/utils/grok-build-model-match";
 import {
   getLessEfficientConfigIds,
   getReasoningEffortOrder,
@@ -42,18 +40,32 @@ export const projectFrontierCodeRow = (
 });
 
 /**
- * Resolves the Grok Build preset against the rows of a benchmark snapshot.
+ * Matches configurations against the full catalog before applying usage-pool eligibility.
  * @param rows - Benchmark configurations with stable IDs.
  * @param catalog - Validated catalog, or undefined while unavailable.
- * @returns Configuration IDs for matches to the catalog.
+ * @returns Configuration IDs for each Grok Build preset, with empty sets when the catalog is unavailable.
  */
-export const getMatchedConfigIds = (
+export const getCatalogConfigIds = (
   rows: readonly { config: string; model: string }[],
   catalog: readonly GrokBuildModelPrice[] | undefined,
-): ReadonlySet<string> =>
-  getGrokBuildFilterConfigs(
-    matchLeaderboardRows(rows, catalog ?? [], (item) => item.model),
-  ).grokBuildConfigs;
+): Record<Exclude<ModelConfigurationPreset, "all">, ReadonlySet<string>> => {
+  const allMatches = new Set<string>();
+  const includedMatches = new Set<string>();
+
+  for (const { config, grokBuildMatch } of matchLeaderboardRows(
+    rows,
+    catalog ?? [],
+    (entry) => entry.model,
+  )) {
+    if (!grokBuildMatch) continue;
+    allMatches.add(config);
+    if (grokBuildMatch.grokBuildModel.usagePool === "included-models") {
+      includedMatches.add(config);
+    }
+  }
+
+  return { "grok-build": allMatches, included: includedMatches };
+};
 
 /**
  * Resolves the preset and any local overrides before applying cross-model efficiency.

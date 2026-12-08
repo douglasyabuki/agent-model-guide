@@ -155,7 +155,7 @@ export const BenchmarksPage = ({
   }, [needsSubsetCorrection, onChange]);
 
   const controls: DashboardControls = {
-    grok: selection.grok,
+    modelPreset: selection.modelPreset,
     efficient: selection.efficient,
     detail: selection.detail,
     onChange,

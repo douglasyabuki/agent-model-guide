@@ -1,6 +1,8 @@
+import { CheckIcon } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 
 /**
  * A labeled value for a benchmark toggle filter.
@@ -16,12 +18,14 @@ export interface BenchmarkToggleFilterOption<T extends string> {
 /**
  * Controlled selection, accessible group label, and available options; no implicit default.
  *
+ * @property accentSelection - Adds a theme accent and checkmark to the selected option. Defaults to false.
  * @property label - Accessible label for the toggle group.
  * @property options - Available values in display order.
  * @property value - Currently selected value.
  * @property onChange - Called when the selected value changes; clearing is ignored.
  */
 export interface BenchmarkToggleFilterProps<T extends string> {
+  accentSelection?: boolean;
   label: string;
   options: readonly BenchmarkToggleFilterOption<T>[];
   value: T;
@@ -34,6 +38,7 @@ export interface BenchmarkToggleFilterProps<T extends string> {
  * @returns Connected small toggle buttons; clearing the selection is ignored.
  */
 export const BenchmarkToggleFilter = <T extends string>({
+  accentSelection = false,
   label,
   options,
   value,
@@ -41,7 +46,10 @@ export const BenchmarkToggleFilter = <T extends string>({
 }: BenchmarkToggleFilterProps<T>): ReactElement => (
   <ToggleGroup
     aria-label={label}
-    className="bg-background"
+    className={cn(
+      "bg-background",
+      accentSelection && "max-w-full items-stretch",
+    )}
     onValueChange={(values) => {
       const [nextValue] = values;
       if (nextValue !== undefined) onChange(nextValue as T);
@@ -54,10 +62,21 @@ export const BenchmarkToggleFilter = <T extends string>({
     {options.map((option) => (
       <ToggleGroupItem
         aria-label={option.label}
-        className="min-w-10"
+        className={cn(
+          "min-w-10",
+          accentSelection &&
+            "aria-pressed:bg-accent aria-pressed:text-accent-foreground h-auto min-h-7 min-w-0 shrink py-1 whitespace-normal",
+        )}
         key={option.value}
         value={option.value}
       >
+        {accentSelection && (
+          <CheckIcon
+            aria-hidden="true"
+            className="invisible group-aria-pressed/toggle:visible"
+            data-icon="inline-start"
+          />
+        )}
         {option.label}
       </ToggleGroupItem>
     ))}

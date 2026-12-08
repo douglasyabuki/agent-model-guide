@@ -223,26 +223,3 @@ export const matchLeaderboardRows = <Row extends { model: string }, T>(
     grokBuildMatch: matchesByModel.get(row.model) ?? null,
   }));
 };
-
-/**
- * Prepares the Grok Build models preset from benchmark rows with catalog matches.
- * @param rows - Benchmark configurations enriched by `matchLeaderboardRows`.
- * @returns Matched configuration IDs and the number of distinct matched models.
- */
-export const getGrokBuildFilterConfigs = (
-  rows: readonly GrokBuildMatchedRow<
-    { config: string; model: string },
-    unknown
-  >[],
-) => {
-  const grokBuildConfigs = new Set<string>();
-  const grokBuildModels = new Set<string>();
-
-  for (const row of rows) {
-    if (!row.grokBuildMatch) continue;
-    grokBuildConfigs.add(row.config);
-    grokBuildModels.add(row.model);
-  }
-
-  return { grokBuildConfigs, grokBuildMatchedCount: grokBuildModels.size };
-};
