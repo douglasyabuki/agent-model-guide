@@ -68,7 +68,7 @@ export interface ModelConfigurationGroup {
  * @property selectedConfigs - Configuration ids currently selected by the user.
  * @property totalCount - Total number of available configurations.
  * @property onPresetChange - Applies a preset and discards manual edits.
- * @property onToggleModel - Toggles every configuration for one model.
+ * @property onToggleConfigs - Selects every given configuration when any is unselected, otherwise deselects them all.
  * @property onToggleLevels - Applies the selected levels for one model.
  * @property onHideAll - Clears the current configuration selection.
  */
@@ -82,7 +82,7 @@ export interface ModelConfigurationFilterProps {
   selectedConfigs: ReadonlySet<string>;
   totalCount: number;
   onPresetChange: (preset: ModelConfigurationPreset) => void;
-  onToggleModel: (configs: readonly string[]) => void;
+  onToggleConfigs: (configs: readonly string[]) => void;
   onToggleLevels: (
     configs: readonly string[],
     selectedConfigs: ReadonlySet<string>,
@@ -101,10 +101,25 @@ const formatEffortLabel = (effort: string): string => {
   }
 };
 
+// Checkbox and label share one hover area that previews the click: a checked box
+// previews being unchecked, and a dimmed (unselected) name previews being selected.
+const toggleAllClassName =
+  "flex min-w-0 flex-1 items-center gap-2 [&:hover_[data-slot=label][data-selection=none]]:text-foreground [&:hover_[data-slot=checkbox][data-checked]]:border-dashed [&:hover_[data-slot=checkbox][data-checked]]:bg-transparent [&:hover_[data-slot=checkbox][data-checked]_*]:text-muted-foreground";
+
+// While a model's toggle-all area is hovered, its levels preview the bulk toggle.
+const levelSelectPreviewClassName =
+  "group-has-[[data-slot=toggle-all]:hover]/model:bg-muted";
+const levelRemovePreviewClassName =
+  "group-has-[[data-slot=toggle-all]:hover]/model:border-dashed group-has-[[data-slot=toggle-all]:hover]/model:bg-transparent group-has-[[data-slot=toggle-all]:hover]/model:**:text-muted-foreground";
+
+const modelRowClassName =
+  "focus:text-foreground focus:**:text-foreground data-highlighted:text-foreground data-highlighted:**:text-foreground flex-col items-stretch gap-2 px-1.5 py-2 focus:bg-transparent data-highlighted:bg-transparent";
+
 /**
  * Renders the shared model and reasoning-effort selector as one menu.
  * The trigger names the active preset, or "Custom selection" after manual edits,
- * followed by the selected count; presets, clearing, and per-model levels live inside.
+ * followed by the selected count. Inside, presets sit above the model list, whose
+ * header holds "Clear" and whose tri-state row above the list toggles every visible match.
  * @param props - Prepared options, controlled selection, and selection callbacks.
  * @returns A searchable menu with labeled controls and instance-specific checkbox IDs.
  */
@@ -118,7 +133,7 @@ export const ModelConfigurationFilter = ({
   selectedConfigs,
   totalCount,
   onPresetChange,
-  onToggleModel,
+  onToggleConfigs,
   onToggleLevels,
   onHideAll,
 }: ModelConfigurationFilterProps): ReactElement => {
@@ -134,6 +149,14 @@ export const ModelConfigurationFilter = ({
           ),
     [models, normalizedSearchQuery],
   );
+
+  const visibleConfigIds = visibleModels.flatMap((modelGroup) =>
+    modelGroup.rows.map((row) => row.config),
+  );
+  const selectedVisibleCount = visibleConfigIds.filter((config) =>
+    selectedConfigs.has(config),
+  ).length;
+  const hasSearchQuery = normalizedSearchQuery.length > 0;
 
   const scopeLabel = modified
     ? "Custom selection"
@@ -197,20 +220,24 @@ export const ModelConfigurationFilter = ({
               Custom selection. Choose a preset to reset.
             </p>
           )}
-          <DropdownMenuItem
-            disabled={selectedConfigs.size === 0}
-            onClick={onHideAll}
-          >
-            <X aria-hidden />
-            Clear selection
-          </DropdownMenuItem>
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Models</DropdownMenuLabel>
-          <div className="px-2 pb-2">
+          <div className="flex items-center justify-between gap-2">
+            <DropdownMenuLabel>Models</DropdownMenuLabel>
+            <DropdownMenuItem
+              aria-label="Clear selected configurations"
+              className="text-muted-foreground py-0.5 text-xs"
+              closeOnClick={false}
+              disabled={selectedConfigs.size === 0}
+              onClick={onHideAll}
+            >
+              Clear
+            </DropdownMenuItem>
+          </div>
+          <div className="px-1.5 pb-1">
             <InputGroup>
               <InputGroupInput
                 aria-label="Search models"
@@ -243,7 +270,45 @@ export const ModelConfigurationFilter = ({
               </InputGroupAddon>
             </InputGroup>
           </div>
+          {visibleModels.length > 0 && (
+            <DropdownMenuItem
+              closeOnClick={false}
+              className={modelRowClassName}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <div className={toggleAllClassName} data-slot="toggle-all">
+                  <Checkbox
+                    aria-label={
+                      hasSearchQuery
+                        ? `Select all ${visibleModels.length} matching model${visibleModels.length === 1 ? "" : "s"}`
+                        : "Select all models"
+                    }
+                    checked={selectedVisibleCount === visibleConfigIds.length}
+                    id={`${filterId}-all`}
+                    indeterminate={
+                      selectedVisibleCount > 0 &&
+                      selectedVisibleCount < visibleConfigIds.length
+                    }
+                    onCheckedChange={() => onToggleConfigs(visibleConfigIds)}
+                  />
+                  <Label
+                    className="min-w-0 flex-1 truncate font-medium"
+                    htmlFor={`${filterId}-all`}
+                  >
+                    {hasSearchQuery
+                      ? `All matching “${searchQuery.trim()}”`
+                      : "All models"}
+                  </Label>
+                </div>
+                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                  {selectedVisibleCount}/{visibleConfigIds.length}
+                </span>
+              </div>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
+
+        <DropdownMenuSeparator />
 
         <DropdownMenuGroup className="flex max-h-80 flex-col gap-1 overflow-y-auto">
           {visibleModels.length === 0 ? (
@@ -268,26 +333,31 @@ export const ModelConfigurationFilter = ({
               return (
                 <DropdownMenuItem
                   closeOnClick={false}
-                  className="focus:text-foreground focus:**:text-foreground data-highlighted:text-foreground data-highlighted:**:text-foreground flex-col items-stretch gap-2 p-2 focus:bg-transparent data-highlighted:bg-transparent"
+                  className={cn("group/model", modelRowClassName)}
                   key={modelGroup.model}
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <Checkbox
-                      aria-label={`Select all ${modelGroup.model} levels`}
-                      checked={selectedLevelCount === totalLevelCount}
-                      id={`${filterId}-${modelGroup.model}`}
-                      indeterminate={
-                        selectedLevelCount > 0 &&
-                        selectedLevelCount < totalLevelCount
-                      }
-                      onCheckedChange={() => onToggleModel(configIds)}
-                    />
-                    <Label
-                      className="min-w-0 flex-1 truncate font-medium"
-                      htmlFor={`${filterId}-${modelGroup.model}`}
-                    >
-                      {modelGroup.model}
-                    </Label>
+                    <div className={toggleAllClassName} data-slot="toggle-all">
+                      <Checkbox
+                        aria-label={`Select all ${modelGroup.model} levels`}
+                        checked={selectedLevelCount === totalLevelCount}
+                        id={`${filterId}-${modelGroup.model}`}
+                        indeterminate={
+                          selectedLevelCount > 0 &&
+                          selectedLevelCount < totalLevelCount
+                        }
+                        onCheckedChange={() => onToggleConfigs(configIds)}
+                      />
+                      <Label
+                        className="data-[selection=none]:data-[slot=label]:text-muted-foreground min-w-0 flex-1 truncate font-medium"
+                        data-selection={
+                          selectedLevelCount === 0 ? "none" : undefined
+                        }
+                        htmlFor={`${filterId}-${modelGroup.model}`}
+                      >
+                        {modelGroup.model}
+                      </Label>
+                    </div>
 
                     {hiddenLevelCount > 0 && (
                       <Badge className="shrink-0" variant="secondary">
@@ -323,7 +393,12 @@ export const ModelConfigurationFilter = ({
                       return (
                         <ToggleGroupItem
                           aria-label={`${modelGroup.model} · ${row.effort}${harness}`}
-                          className="max-w-full rounded-md px-2 motion-reduce:transition-none"
+                          className={cn(
+                            "aria-pressed:hover:**:text-muted-foreground max-w-full rounded-md px-2 aria-pressed:hover:border-dashed aria-pressed:hover:bg-transparent motion-reduce:transition-none",
+                            selectedLevelCount < totalLevelCount
+                              ? levelSelectPreviewClassName
+                              : levelRemovePreviewClassName,
+                          )}
                           key={row.config}
                           pressed={selectedLevelIds.includes(row.config)}
                           size="sm"

@@ -209,7 +209,7 @@ export const DeepSweDashboard = ({
             onToggleLevels={(configs, levels) =>
               setVisibility(configs, (config) => levels.has(config))
             }
-            onToggleModel={(configs) =>
+            onToggleConfigs={(configs) =>
               setVisibility(configs, () =>
                 configs.some((config) => !selectedConfigs.has(config)),
               )
