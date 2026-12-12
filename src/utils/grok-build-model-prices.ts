@@ -36,8 +36,18 @@ const PRICING_SECTIONS: readonly PricingSection[] = [
   },
 ];
 
+// Each rate is a per-million price such as `$2/M`, `free`, or `-` when the
+// catalog omits an optional cache rate.
 const PRICING_LIST_ITEM_PATTERN =
-  /^[-*+]\s+(?<model>.+)\s+\((?<provider>[^()]+)\):\s+input (?<input>\S+)\/M, cache write (?<cacheWrite>-|\S+\/M), cache read (?<cacheRead>-|\S+\/M), output (?<output>\S+)\/M$/i;
+  /^[-*+]\s+(?<model>.+)\s+\((?<provider>[^()]+)\):\s+input (?<input>free|\S+\/M), cache write (?<cacheWrite>-|free|\S+\/M), cache read (?<cacheRead>-|free|\S+\/M), output (?<output>free|\S+\/M)$/i;
+
+/**
+ * Removes the per-million suffix from a pricing-list rate.
+ *
+ * @param value - Rate such as `$2/M`, `free`, or `-`.
+ * @returns The rate without its `/M` suffix.
+ */
+const stripPerMillion = (value: string): string => value.replace(/\/M$/i, "");
 
 /**
  * Returns a Markdown table cell by its normalized column name.
@@ -121,16 +131,16 @@ const parsePricingList = (
       modelUrl: model.url,
       provider: markdownText(fields.provider),
       usagePool: section.usagePool,
-      inputPerMillion: parsePrice(fields.input, index),
+      inputPerMillion: parsePrice(stripPerMillion(fields.input), index),
       cacheWritePerMillion: parseNullablePrice(
-        fields.cacheWrite.replace(/\/M$/i, ""),
+        stripPerMillion(fields.cacheWrite),
         index,
       ),
       cacheReadPerMillion: parseNullablePrice(
-        fields.cacheRead.replace(/\/M$/i, ""),
+        stripPerMillion(fields.cacheRead),
         index,
       ),
-      outputPerMillion: parsePrice(fields.output, index),
+      outputPerMillion: parsePrice(stripPerMillion(fields.output), index),
     });
   }
 

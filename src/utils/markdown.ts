@@ -204,8 +204,8 @@ export const parseNullablePrice = (
 /**
  * Parses a dollar-denominated price from a Markdown table cell.
  *
- * Supported values include `$2`, `$0.25`, and comma-separated values
- * such as `$1,000`.
+ * Supported values include `$2`, `$0.25`, comma-separated values such as
+ * `$1,000`, and `free`, which is parsed as `0`.
  *
  * @param value - The raw price cell.
  * @param line - The zero-based Markdown line index used in errors.
@@ -213,6 +213,8 @@ export const parseNullablePrice = (
  * @throws {Error} If the value is not a supported dollar price.
  */
 export const parsePrice = (value: string, line: number): number => {
+  if (/^free$/i.test(value.trim())) return 0;
+
   const normalized = value.replaceAll(",", "");
   const match = normalized.match(/^\$(\d+(?:\.\d+)?)$/);
 
